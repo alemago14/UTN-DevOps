@@ -27,8 +27,118 @@ La práctica utiliza una máquina virtual Ubuntu administrada mediante Vagrant, 
 - Configuración del servicio Jenkins para utilizar el puerto `8082`.
 - Verificación del funcionamiento de Jenkins desde su interfaz web.
 
+## Ejecución de la práctica
+
+### 1. Preparación del entorno
+
+Desde una terminal ubicada en el repositorio, ingresar al directorio de trabajo y cambiar a la rama correspondiente:
+
+```bash
+cd UTN-DevOps/utn-devops
+git checkout unidad-3-puppet
+```
+
+Iniciar y aprovisionar la máquina virtual:
+
+```bash
+vagrant up --provision
+```
+
+Conectar con la máquina virtual:
+
+```bash
+vagrant ssh
+```
+
+### 2. Configuración de Puppet
+
+Dentro de Ubuntu, ejecutar el agente para iniciar la comunicación con Puppet Master:
+
+```bash
+sudo puppet agent -t --debug
+```
+
+Una vez realizada la primera ejecución, presionar `Ctrl + C` si el proceso continúa esperando.
+
+Firmar el certificado del agente desde el entorno que contiene Puppet Master:
+
+```bash
+sudo puppet cert sign utn-devops.localhost
+```
+
+Volver a ejecutar el agente para aplicar las configuraciones:
+
+```bash
+sudo puppet agent -t --debug
+```
+
+Este proceso instala y configura Jenkins mediante las directivas declaradas en los manifiestos de Puppet.
+
+### 3. Verificación de la configuración
+
+Consultar la estructura del módulo Jenkins:
+
+```bash
+ls -l /etc/puppet/code/environments/production/modules/jenkins/
+```
+
+Validar el manifiesto:
+
+```bash
+sudo puppet parser validate /etc/puppet/code/environments/production/modules/jenkins/manifests/init.pp
+```
+
+Verificar el estado del servicio Jenkins:
+
+```bash
+sudo systemctl status jenkins
+```
+
+Comprobar el puerto de escucha:
+
+```bash
+sudo ss -ltnp | grep -E ':8080|:8082'
+```
+
+### 4. Acceso a Jenkins
+
+Desde el navegador del equipo anfitrión, ingresar a:
+
+[http://127.0.0.1:8082](http://127.0.0.1:8082)
+
+Para obtener la contraseña inicial de administrador, ejecutar dentro de Ubuntu:
+
+```bash
+sudo cat /var/lib/jenkins/secrets/initialAdminPassword
+```
+
+Copiar la contraseña en la interfaz web y seleccionar **Install suggested plugins**.
+
+Finalmente, crear el usuario administrador y completar la configuración inicial.
+
+### 5. Finalización
+
+Salir de la máquina virtual:
+
+```bash
+exit
+```
+
+Detener la máquina virtual desde la terminal del equipo anfitrión:
+
+```bash
+vagrant halt
+```
+
 ## Resultado esperado
 
 Obtener una instancia funcional de Jenkins instalada y configurada automáticamente mediante Puppet, comprendiendo cómo utilizar manifiestos para declarar el estado deseado de un entorno y automatizar la administración de sus componentes.
 
 **Alcance:** esta práctica contempla la instalación inicial de Jenkins y sus complementos sugeridos. No incluye la configuración de pipelines ni la ejecución de Jobs, ya que esos contenidos corresponden a etapas posteriores del curso.
+
+## Observaciones
+
+- Puppet Master y Puppet Agent se ejecutan en la misma máquina virtual con fines didácticos.
+- La instalación y configuración de Jenkins se realiza mediante manifiestos de Puppet.
+- El puerto de acceso configurado para Jenkins es `8082`.
+- Si se utiliza Git Bash en Windows, no es necesario ejecutar el comando `set PATH` indicado para CMD en la guía original.
