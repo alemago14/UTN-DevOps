@@ -3,69 +3,45 @@
 
 Vagrant.configure("2") do |config|
 
-   if Vagrant.has_plugin?("vagrant-vbguest") then
+  # Compatibilidad con el plugin vagrant-vbguest instalado de la unidad 1.
+  # Sin esto, el plugin intenta actualizar las Guest Additions y falla con Vagrant 2.4.
+  if Vagrant.has_plugin?("vagrant-vbguest")
     config.vbguest.auto_update = false
   end
-  
-  #Imagen por defecto
+
+  # Imagen por defecto
   box = 'ubuntu/jammy64'
-  
-  #Si se ejecuta sobre macOS se configura otra imagen
-  if Vagrant::Util::Platform::architecture == 'arm64' 
-    box = "bento/ubuntu-22.04"
-  else
-    config.vm.provision "shell", inline: "sudo apt-get update && sudo apt-get install -y virtualbox-guest-x11"
+
+  # En macOS con Apple Silicon hace falta otra imagen
+  if Vagrant::Util::Platform::architecture == 'arm64'
+    box = 'bento/ubuntu-22.04'
   end
 
-  # Con esto le indicamos a Vagrant que vaya al directorio de "cajas" (boxes) que contiene su Atlas e instale un
-  # Ubuntu 64 bits mediante el gestor de maquinas virtuales VirtualBox
-  # El directorio completo de boxes se puede ver en la siguiente URL https://app.vagrantup.com/boxes/search
   config.vm.box = box
-  
- # Redirecciono puertos desde la maquina virtual a la maquina real. Por ejemplo
-  # del puerto 8082 de la VM se podrá acceder a través del puerto 8082 de nuestro navegador.
-  # Esto se realiza para poder darle visibilidad a los puertos de la maquina virtual
-  # y además para que no se solapen los puertos con los de nuestra equipo en el caso de que
-  # ese número de puerto este en uso.
-  config.vm.network "forwarded_port", guest: 8082, host: 8082, auto_correct: true
-  # Puerto en que escuchar el servidor maestro de Puppet
-  config.vm.network "forwarded_port", guest: 8140, host: 8140, auto_correct: true
-  
-  #Permite descargas con certificados vencidos o por http
   config.vm.box_download_insecure = true
+  config.vm.hostname = "utn-devops"
+  config.vm.boot_timeout = 1800
 
-  # configuración del nombre de maquina
-  config.vm.hostname = "utn-devops.localhost"
-  config.vm.boot_timeout = 3600
+  # Aplicacion (contenedor Docker) en el puerto 8080 de la VM -> 8085 del host
+  config.vm.network "forwarded_port", guest: 8080, host: 8085
 
-  #Configuro la cantidad de memoria ram de la VM para el proveedor VirtualBox
-  config.vm.provider "virtualbox" do |v|
-	  v.name = "utn-devops-vagrant-ubuntu"
-    v.memory = "1024"
-  end
-
-  # Mapeo de directorios que se comparten entre la maquina virtual y nuestro equipo. En este caso es
-  # el propio directorio donde está el archivo  y el directorio "/vagrant" dentro de la maquina virtual.
+  # Directorio del proyecto -> /vagrant dentro de la VM
   config.vm.synced_folder ".", "/vagrant"
 
-  #Configuro la cantidad de memoria ram de la VM para el proveedor VMware
-  config.vm.provider "vmware_desktop" do |vm|
-    vm.memory = "1024"
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "utn-devops-unidad-2"
+    vb.memory = "2048"
+    vb.cpus = 2
   end
 
-  # Con esta sentencia lo que hara Vagrant es copiar el archivo a la máquina Ubuntu.
-  # Además de usarlo como ejemplo para distinguir dos maneras de aprovisionamiento el archivo contiene
-  # una definición del firewall de Ubuntu para permitir el tráfico de red que se redirecciona internamente.
-  config.vm.provision "file", source: "hostConfigs/ufw", destination: "/tmp/utw"
-  config.vm.provision "file", source: "hostConfigs/etc_hosts.txt", destination: "/tmp/etc_hosts.txt"
-  # Archivos de Puppet
-  config.vm.provision "file", source: "hostConfigs/puppet/site.pp", destination: "/tmp/site.pp"
-  config.vm.provision "file", source: "hostConfigs/puppet/init.pp", destination: "/tmp/init.pp"
-  config.vm.provision "file", source: "hostConfigs/puppet/init_jenkins.pp", destination: "/tmp/init_jenkins.pp"
-  config.vm.provision "file", source: "hostConfigs/puppet/puppet-master.conf", destination: "/tmp/puppet-master.conf"
-  config.vm.provision "file", source: "hostConfigs/puppet/.env", destination: "/tmp/env"
+  config.vm.provider "vmware_desktop" do |vm|
+    vm.memory = "2048"
+    vm.cpus = 2
+  end
 
-  # En este archivo tendremos el provisionamiento de software necesario para nuestra
-  # maquina virtual. Por ejemplo, servidor web, servidor de base de datos, etc.
-  config.vm.provision :shell, path: "Vagrant.bootstrap.sh", run: "always"
+  # Copia el Dockerfile a la VM por SSH, sin depender de la carpeta compartida
+  config.vm.provision "file", source: "Dockerfile", destination: "/tmp/Dockerfile"
+
+  # Limpieza de la unidad 1 + instalacion de Docker + deploy de la aplicacion
+  config.vm.provision "shell", name: "unidad-2-docker", path: "provision/unidad-2-docker.sh"
 end
